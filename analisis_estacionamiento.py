@@ -1,0 +1,44 @@
+import streamlit as st
+import pandas as pd
+
+st.title("📊 Análisis de Estacionamiento")
+
+# Subir archivo
+archivo = st.file_uploader("Sube el archivo Excel", type=["xlsx"])
+
+if archivo:
+    df = pd.read_excel(archivo)
+
+    # Vista previa
+    st.subheader("Vista previa de los datos")
+    st.dataframe(df.head())
+
+    # Convertir fechas
+    df['CheckIn_Date'] = pd.to_datetime(df['CheckIn_Date'], errors='coerce')
+    df['Mes'] = df['CheckIn_Date'].dt.to_period('M')
+
+    # 🚗 Carros por mes
+    carros_por_mes = df['Mes'].value_counts().sort_index()
+    st.subheader("🚗 Cantidad de carros por mes")
+    st.bar_chart(carros_por_mes)
+
+    # 💰 Pago promedio
+    df['Parking_Cost'] = pd.to_numeric(df['Parking_Cost'], errors='coerce')
+    pago_promedio = df['Parking_Cost'].mean()
+    st.subheader("💰 Pago promedio")
+    st.metric("Promedio", f"${pago_promedio:.2f}")
+
+    # 📈 Porcentaje por tarifa
+    tarifas = df['Parking_Cost'].value_counts(normalize=True).sort_index() * 100
+    st.subheader("📈 Distribución de tarifas")
+    st.bar_chart(tarifas)
+
+    # 🧮 Tabla resumen
+    st.subheader("📋 Tabla resumen")
+    resumen = pd.DataFrame({
+        "Mes": carros_por_mes.index.astype(str),
+        "Carros": carros_por_mes.values
+    })
+    resumen["Promedio de pago"] = pago_promedio
+    st.dataframe(resumen)
+    
