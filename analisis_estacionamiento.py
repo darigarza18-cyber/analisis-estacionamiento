@@ -35,10 +35,25 @@ if archivo:
 
     # 🧮 Tabla resumen
     st.subheader("📋 Tabla resumen")
+
     resumen = pd.DataFrame({
         "Mes": carros_por_mes.index.astype(str),
         "Carros": carros_por_mes.values
     })
     resumen["Promedio de pago"] = pago_promedio
-    st.dataframe(resumen)
-    
+
+    # ➕ Fila de totales
+    resumen_total = pd.DataFrame({
+        "Mes": ["TOTAL"],
+        "Carros": [resumen["Carros"].sum()],
+        "Promedio de pago": [pago_promedio]
+    })
+    resumen_final = pd.concat([resumen, resumen_total], ignore_index=True)
+
+    # 🎨 Formato condicional con pandas Styler
+    resumen_formateado = resumen_final.style.format({
+        "Carros": "{:,}",
+        "Promedio de pago": "${:,.2f}"
+    }).highlight_max(subset=["Carros"], color="lightgreen").highlight_min(subset=["Carros"], color="lightcoral")
+
+    st.dataframe(resumen_formateado)
