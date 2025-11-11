@@ -28,10 +28,24 @@ if archivo:
     st.subheader("💰 Pago promedio")
     st.metric("Promedio", f"${pago_promedio:.2f}")
 
-    # 📈 Porcentaje por tarifa
-    tarifas = df['Parking_Cost'].value_counts(normalize=True).sort_index() * 100
+    # 📈 Distribución de tarifas: porcentaje + total
     st.subheader("📈 Distribución de tarifas")
-    st.bar_chart(tarifas)
+
+    conteo_tarifas = df['Parking_Cost'].value_counts().sort_index()
+    porcentaje_tarifas = df['Parking_Cost'].value_counts(normalize=True).sort_index() * 100
+
+    tabla_tarifas = pd.DataFrame({
+    "Tarifa": conteo_tarifas.index,
+    "Cantidad": conteo_tarifas.values,
+    "Porcentaje (%)": porcentaje_tarifas.values
+    })
+
+    # Formato visual
+    tabla_tarifas_formateada = tabla_tarifas.style.format({
+        "Cantidad": "{:,}",
+        "Porcentaje (%)": "{:.2f}"
+    }).background_gradient(subset=["Cantidad"], cmap="Blues")
+    st.dataframe(tabla_tarifas_formateada)
 
     # 🧮 Tabla resumen
     st.subheader("📋 Tabla resumen")
