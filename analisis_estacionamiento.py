@@ -42,9 +42,9 @@ if archivo:
 
     # Formato visual
     tabla_tarifas_formateada = tabla_tarifas.style.format({
-        "Cantidad": "{:,}",
-        "Porcentaje (%)": "{:.2f}"
-    }).background_gradient(subset=["Cantidad"], cmap="Blues")
+    "Cantidad": "{:,}",
+    "Porcentaje (%)": "{:.2f}"
+    }).highlight_max(subset=["Cantidad"], color="lightgreen").highlight_min(subset=["Cantidad"], color="lightcoral")
     st.dataframe(tabla_tarifas_formateada)
 
     # 🧮 Tabla resumen
