@@ -15,10 +15,18 @@ if archivo:
 
     # Convertir fechas
     df['CheckIn_Date'] = pd.to_datetime(df['CheckIn_Date'], errors='coerce')
-    df['Mes'] = df['CheckIn_Date'].dt.to_period('M')
+
+    # Mostrar advertencia si hay fechas inválidas
+    fechas_invalidas = df['CheckIn_Date'].isna().sum()
+    if fechas_invalidas > 0:
+        st.caption(f"⚠️ Se ignoraron {fechas_invalidas} registros con fechas inválidas.")
+
+    # Filtrar fechas válidas
+    df_validas = df[df['CheckIn_Date'].notna()]
+    df_validas['Mes'] = df_validas['CheckIn_Date'].dt.to_period('M')
 
     # 🚗 Carros por mes
-    carros_por_mes = df['Mes'].value_counts().sort_index()
+    carros_por_mes = df_validas['Mes'].value_counts().sort_index()
     st.subheader("🚗 Cantidad de carros por mes")
     st.bar_chart(carros_por_mes)
 
@@ -35,16 +43,16 @@ if archivo:
     porcentaje_tarifas = df['Parking_Cost'].value_counts(normalize=True).sort_index() * 100
 
     tabla_tarifas = pd.DataFrame({
-    "Tarifa": conteo_tarifas.index,
-    "Cantidad": conteo_tarifas.values,
-    "Porcentaje (%)": porcentaje_tarifas.values
+        "Tarifa": conteo_tarifas.index,
+        "Cantidad": conteo_tarifas.values,
+        "Porcentaje (%)": porcentaje_tarifas.values
     })
 
-    # Formato visual
     tabla_tarifas_formateada = tabla_tarifas.style.format({
-    "Cantidad": "{:,}",
-    "Porcentaje (%)": "{:.2f}"
+        "Cantidad": "{:,}",
+        "Porcentaje (%)": "{:.2f}"
     }).highlight_max(subset=["Cantidad"], color="lightgreen").highlight_min(subset=["Cantidad"], color="lightcoral")
+
     st.dataframe(tabla_tarifas_formateada)
 
     # 🧮 Tabla resumen
@@ -56,7 +64,6 @@ if archivo:
     })
     resumen["Promedio de pago"] = pago_promedio
 
-    # ➕ Fila de totales
     resumen_total = pd.DataFrame({
         "Mes": ["TOTAL"],
         "Carros": [resumen["Carros"].sum()],
@@ -64,7 +71,6 @@ if archivo:
     })
     resumen_final = pd.concat([resumen, resumen_total], ignore_index=True)
 
-    # 🎨 Formato condicional con pandas Styler
     resumen_formateado = resumen_final.style.format({
         "Carros": "{:,}",
         "Promedio de pago": "${:,.2f}"
