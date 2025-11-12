@@ -79,16 +79,29 @@ if archivo:
 
     # 📊 KPIs por mes
     st.subheader("📋 KPIs por mes")
-    resumen_kpi = df_validas.groupby('Mes').agg({
-        'Parking_Cost': 'mean',
-        'CheckIn_Date': 'count',
-        'Duración (hrs)': 'mean' if 'Duración (hrs)' in df.columns else 'sum'
-    }).reset_index()
-    resumen_kpi.columns = ['Mes', 'Pago promedio', 'Cantidad de carros', 'Duración promedio']
+
+    # Crear base de agrupación
+    agrupamiento = {
+    'Parking_Cost': 'mean',
+    'CheckIn_Date': 'count'
+    }
+
+    # Agregar duración si existe
+    if 'Duración (hrs)' in df_validas.columns:
+        agrupamiento['Duración (hrs)'] = 'mean'
+
+    resumen_kpi = df_validas.groupby('Mes').agg(agrupamiento).reset_index()
+    resumen_kpi = resumen_kpi.rename(columns={
+    'Parking_Cost': 'Pago promedio',
+    'CheckIn_Date': 'Cantidad de carros',
+    'Duración (hrs)': 'Duración promedio'
+    })
+
+    # Mostrar tabla con formato
     st.dataframe(resumen_kpi.style.format({
-        "Pago promedio": "${:,.2f}",
-        "Cantidad de carros": "{:,}",
-        "Duración promedio": "{:.2f}"
+    "Pago promedio": "${:,.2f}",
+    "Cantidad de carros": "{:,}",
+    "Duración promedio": "{:.2f}"
     }))
 
     # 🚨 Detección de tarifas inusuales
