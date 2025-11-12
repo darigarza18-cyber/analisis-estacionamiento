@@ -9,12 +9,9 @@ archivo = st.file_uploader("Sube el archivo Excel", type=["xlsx"])
 if archivo:
     df = pd.read_excel(archivo)
 
-    # Vista previa
-    st.subheader("Vista previa de los datos")
-    st.dataframe(df.head())
-
     # Convertir fechas
     df['CheckIn_Date'] = pd.to_datetime(df['CheckIn_Date'], errors='coerce')
+    df['CheckOut_Date'] = pd.to_datetime(df.get('CheckOut_Date'), errors='coerce')
 
     # Mostrar advertencia si hay fechas inválidas
     fechas_invalidas = df['CheckIn_Date'].isna().sum()
@@ -22,8 +19,13 @@ if archivo:
         st.caption(f"⚠️ Se ignoraron {fechas_invalidas} registros con fechas inválidas.")
 
     # Filtrar fechas válidas
-    df_validas = df[df['CheckIn_Date'].notna()]
-    df_validas['Mes'] = df_validas['CheckIn_Date'].dt.to_period('M')
+    df_validas = df[df['CheckIn_Date'].notna()].copy()
+    df_validas['Mes'] = df_validas['CheckIn_Date'].dt.to_period('M').astype(str)
+
+    # Filtro interactivo por mes
+    meses_disponibles = sorted(df_validas['Mes'].unique())
+    mes_seleccionado = st.selectbox("📅 Filtra por mes", meses_disponibles)
+    df_filtrado = df_validas[df_validas['Mes'] == mes_seleccionado]
 
     # 🚗 Carros por mes
     carros_por_mes = df_validas['Mes'].value_counts().sort_index()
@@ -43,41 +45,55 @@ if archivo:
     porcentaje_tarifas = df['Parking_Cost'].value_counts(normalize=True).sort_index() * 100
 
     tabla_tarifas = pd.DataFrame({
-    "Tarifa": conteo_tarifas.index,
-    "Cantidad": conteo_tarifas.values,
-    "Porcentaje (%)": porcentaje_tarifas.values
+        "Tarifa": conteo_tarifas.index,
+        "Cantidad": conteo_tarifas.values,
+        "Porcentaje (%)": porcentaje_tarifas.values
     })
 
-    # 🎨 Tabla con formato condicional
     tabla_tarifas_formateada = tabla_tarifas.style.format({
-    "Cantidad": "{:,}",
-    "Porcentaje (%)": "{:.2f}"
+        "Cantidad": "{:,}",
+        "Porcentaje (%)": "{:.2f}"
     }).highlight_max(subset=["Cantidad"], color="lightgreen").highlight_min(subset=["Cantidad"], color="lightcoral")
 
     st.dataframe(tabla_tarifas_formateada)
-
-    # 📊 Gráfico de barras de cantidad por tarifa
     st.bar_chart(tabla_tarifas.set_index("Tarifa")["Cantidad"])
 
-    # 🧮 Tabla resumen
-    st.subheader("📋 Tabla resumen")
+    # 📊 Histograma de tarifas
+    st.subheader("📊 Histograma de tarifas")
+    st.bar_chart(df['Parking_Cost'].dropna().value_counts(bins=20).sort_index())
 
-    resumen = pd.DataFrame({
-        "Mes": carros_por_mes.index.astype(str),
-        "Carros": carros_por_mes.values
-    })
-    resumen["Promedio de pago"] = pago_promedio
+    # ⏱️ Duración del estacionamiento
+    if 'CheckOut_Date' in df.columns:
+        df['Duración (hrs)'] = (df['CheckOut_Date'] - df['CheckIn_Date']).dt.total_seconds() / 3600
+        duracion_promedio = df['Duración (hrs)'].mean()
+        st.subheader("⏱️ Duración promedio")
+        st.metric("Promedio", f"{duracion_promedio:.2f} horas")
 
-    resumen_total = pd.DataFrame({
-        "Mes": ["TOTAL"],
-        "Carros": [resumen["Carros"].sum()],
-        "Promedio de pago": [pago_promedio]
-    })
-    resumen_final = pd.concat([resumen, resumen_total], ignore_index=True)
+    # 📥 Exportar datos filtrados
+    st.download_button(
+        label="📥 Descargar datos filtrados",
+        data=df_filtrado.to_csv(index=False).encode('utf-8'),
+        file_name="datos_filtrados.csv",
+        mime="text/csv"
+    )
 
-    resumen_formateado = resumen_final.style.format({
-        "Carros": "{:,}",
-        "Promedio de pago": "${:,.2f}"
-    }).highlight_max(subset=["Carros"], color="lightgreen").highlight_min(subset=["Carros"], color="lightcoral")
+    # 📊 KPIs por mes
+    st.subheader("📋 KPIs por mes")
+    resumen_kpi = df_validas.groupby('Mes').agg({
+        'Parking_Cost': 'mean',
+        'CheckIn_Date': 'count',
+        'Duración (hrs)': 'mean' if 'Duración (hrs)' in df.columns else 'sum'
+    }).reset_index()
+    resumen_kpi.columns = ['Mes', 'Pago promedio', 'Cantidad de carros', 'Duración promedio']
+    st.dataframe(resumen_kpi.style.format({
+        "Pago promedio": "${:,.2f}",
+        "Cantidad de carros": "{:,}",
+        "Duración promedio": "{:.2f}"
+    }))
 
-    st.dataframe(resumen_formateado)
+    # 🚨 Detección de tarifas inusuales
+    st.subheader("🚨 Tarifas inusuales")
+    umbral = df['Parking_Cost'].quantile(0.95)
+    tarifas_altas = df[df['Parking_Cost'] > umbral]
+    st.write(f"Se detectaron {len(tarifas_altas)} registros con tarifas superiores al percentil 95 (${umbral:.2f})")
+    st.dataframe(tarifas_altas[['CheckIn_Date', 'Parking_Cost']])
