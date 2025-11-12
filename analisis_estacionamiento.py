@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 
 st.title("📊 Análisis de Estacionamiento")
 
@@ -60,8 +61,20 @@ if archivo:
 
     # 📊 Histograma de tarifas
     st.subheader("📊 Histograma de tarifas")
-    st.bar_chart(df['Parking_Cost'].dropna().value_counts(bins=20).sort_index())
 
+
+    # Filtrar solo valores numéricos válidos
+    tarifas_numericas = pd.to_numeric(df['Parking_Cost'], errors='coerce').dropna()
+
+    # Crear histograma
+    hist_data = np.histogram(tarifas_numericas, bins=20)
+    hist_df = pd.DataFrame({
+        "Rango": [f"{round(b,2)}–{round(hist_data[1][i+1],2)}" for i, b in enumerate(hist_data[1][:-1])],
+        "Cantidad": hist_data[0]
+    })
+    st.subheader("📊 Histograma de tarifas")
+    st.bar_chart(hist_df.set_index("Rango"))
+    
     # ⏱️ Duración del estacionamiento
     if 'CheckOut_Date' in df.columns:
         df['Duración (hrs)'] = (df['CheckOut_Date'] - df['CheckIn_Date']).dt.total_seconds() / 3600
