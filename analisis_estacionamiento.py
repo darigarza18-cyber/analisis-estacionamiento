@@ -72,9 +72,8 @@ if archivo:
         "Rango": [f"{round(b,2)}–{round(hist_data[1][i+1],2)}" for i, b in enumerate(hist_data[1][:-1])],
         "Cantidad": hist_data[0]
     })
-    st.subheader("📊 Histograma de tarifas")
     st.bar_chart(hist_df.set_index("Rango"))
-    
+
     # ⏱️ Duración del estacionamiento
     if 'CheckOut_Date' in df.columns:
         df['Duración (hrs)'] = (df['CheckOut_Date'] - df['CheckIn_Date']).dt.total_seconds() / 3600
